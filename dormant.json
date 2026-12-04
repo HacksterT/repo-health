@@ -1,0 +1,8 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "repo-health tier: dormant. Security fixes only; the repo stays frozen otherwise so it starts the same way when reopened.",
+  "extends": ["config:recommended", "security:only-security-updates", ":dependencyDashboard"],
+  "timezone": "America/New_York",
+  "labels": ["dependencies", "security"],
+  "vulnerabilityAlerts": { "enabled": true, "schedule": ["at any time"] }
+}

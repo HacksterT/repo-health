@@ -1,0 +1,15 @@
+# Copy to .github/workflows/repo-health.yml in a tracked repo (ci runner).
+# The filename matters: the collector looks for this exact workflow.
+name: repo-health
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"   # Mondays 09:17 UTC (04:17 ET), ahead of the Mac mini collector
+  pull_request:            # gives Renovate PRs a check, which automerge waits on
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    uses: HacksterT/repo-health/.github/workflows/smoke.yml@main
+    with:
+      smoke: ""            # e.g. "uv run python -c 'import myapp'" or "npm run start:check"

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "repo-health tier: active. Monthly updates; patch, minor, pin and digest automerge once CI is green; majors wait for review.",
+  "extends": ["config:recommended", "schedule:monthly", "docker:pinDigests", ":dependencyDashboard"],
+  "timezone": "America/New_York",
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "commitMessageExtra": "from {{{currentVersion}}} to {{#if isMajor}}{{prettyNewMajor}}{{else}}{{#if isSingleVersion}}{{prettyNewVersion}}{{else}}{{{newValue}}}{{/if}}{{/if}}",
+  "lockFileMaintenance": { "enabled": true, "schedule": ["* 0-5 1 * *"] },
+  "vulnerabilityAlerts": { "enabled": true, "addLabels": ["security"], "schedule": ["at any time"] },
+  "packageRules": [
+    { "matchUpdateTypes": ["major"], "addLabels": ["major"], "automerge": false },
+    { "matchUpdateTypes": ["minor"], "addLabels": ["minor"], "automerge": true },
+    { "matchUpdateTypes": ["patch"], "addLabels": ["patch"], "automerge": true },
+    { "matchUpdateTypes": ["pin", "digest", "pinDigest"], "addLabels": ["pin"], "automerge": true },
+    { "matchUpdateTypes": ["lockFileMaintenance"], "addLabels": ["lockFileMaintenance"], "automerge": true }
+  ],
+  "automergeType": "pr",
+  "platformAutomerge": true
+}

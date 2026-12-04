@@ -1,0 +1,108 @@
+# Reusable repo-health smoke test. Proves a repo still installs from its lockfile, builds, and starts.
+# Called from each tracked repo by templates/repo-health.yml. No secrets, no live calls to external services.
+name: repo-health smoke
+
+on:
+  workflow_call:
+    inputs:
+      smoke:
+        description: Command that proves the app starts (imports resolve, boots, health check). Empty = install and build only.
+        type: string
+        default: ""
+      install:
+        description: Override the detected install command.
+        type: string
+        default: ""
+      working-directory:
+        description: Folder to run in, for monorepos.
+        type: string
+        default: "."
+      timeout-minutes:
+        type: number
+        default: 20
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: detect
+        id: detect
+        run: |
+          kind=none
+          if   [ -f uv.lock ];            then kind=uv
+          elif [ -f poetry.lock ];        then kind=poetry
+          elif [ -f pnpm-lock.yaml ];     then kind=pnpm
+          elif [ -f yarn.lock ];          then kind=yarn
+          elif [ -f package-lock.json ];  then kind=npm
+          elif [ -f requirements.txt ];   then kind=pip
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          # setup-* actions resolve version files from the repo root, so emit root-relative paths
+          wd="${{ inputs.working-directory }}"
+          for f in .python-version; do [ -f "$f" ] && echo "py_file=$wd/$f" >> "$GITHUB_OUTPUT"; done
+          for f in .nvmrc .node-version; do [ -f "$f" ] && echo "node_file=$wd/$f" >> "$GITHUB_OUTPUT" && break; done
+          echo "detected: $kind"
+
+      - name: runtime (python)
+        if: contains(fromJSON('["uv","poetry","pip"]'), steps.detect.outputs.kind)
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ${{ steps.detect.outputs.py_file }}
+          python-version: ${{ steps.detect.outputs.py_file == '' && '3.12' || '' }}
+
+      - name: runtime (uv)
+        if: steps.detect.outputs.kind == 'uv'
+        uses: astral-sh/setup-uv@v5
+
+      - name: runtime (node)
+        if: contains(fromJSON('["npm","pnpm","yarn"]'), steps.detect.outputs.kind)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ${{ steps.detect.outputs.node_file }}
+          node-version: ${{ steps.detect.outputs.node_file == '' && 'lts/*' || '' }}
+
+      - name: install
+        env:
+          KIND: ${{ steps.detect.outputs.kind }}
+          OVERRIDE: ${{ inputs.install }}
+        run: |
+          set -euo pipefail
+          if [ -n "$OVERRIDE" ]; then eval "$OVERRIDE"; exit 0; fi
+          case "$KIND" in
+            uv)     uv sync --locked ;;
+            poetry) pipx install poetry && poetry install --no-interaction --sync ;;
+            pnpm)   corepack enable && pnpm install --frozen-lockfile ;;
+            yarn)   corepack enable && (yarn install --immutable 2>/dev/null || yarn install --frozen-lockfile) ;;
+            npm)    npm ci ;;
+            pip)    python -m pip install -r requirements.txt ;;
+            none)   echo "no lockfile or manifest at ${{ inputs.working-directory }}; nothing to install" ;;
+          esac
+
+      - name: build
+        if: contains(fromJSON('["npm","pnpm","yarn"]'), steps.detect.outputs.kind)
+        env:
+          KIND: ${{ steps.detect.outputs.kind }}
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then
+            case "$KIND" in npm) npm run build ;; pnpm) pnpm run build ;; yarn) yarn build ;; esac
+          else
+            echo "no build script"
+          fi
+
+      - name: smoke
+        if: inputs.smoke != ''
+        env:
+          SMOKE: ${{ inputs.smoke }}
+        run: |
+          set -euo pipefail
+          eval "$SMOKE"

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "repo-health tier: active-untested. Same as active, but nothing automerges: without real tests a green check proves nothing.",
+  "extends": ["github>HacksterT/repo-health:active"],
+  "packageRules": [
+    { "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest", "lockFileMaintenance"], "automerge": false }
+  ]
+}
