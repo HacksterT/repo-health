@@ -45,6 +45,7 @@ jobs:
           elif [ -f yarn.lock ];          then kind=yarn
           elif [ -f package-lock.json ];  then kind=npm
           elif [ -f requirements.txt ];   then kind=pip
+          elif [ -f pyproject.toml ];     then kind=pyproject   # no lockfile: prove declared deps still resolve
           fi
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           # setup-* actions resolve version files from the repo root, so emit root-relative paths
@@ -54,7 +55,7 @@ jobs:
           echo "detected: $kind"
 
       - name: runtime (python)
-        if: contains(fromJSON('["uv","poetry","pip"]'), steps.detect.outputs.kind)
+        if: contains(fromJSON('["uv","poetry","pip","pyproject"]'), steps.detect.outputs.kind)
         uses: actions/setup-python@v5
         with:
           python-version-file: ${{ steps.detect.outputs.py_file }}
@@ -85,6 +86,9 @@ jobs:
             yarn)   corepack enable && (yarn install --immutable 2>/dev/null || yarn install --frozen-lockfile) ;;
             npm)    npm ci ;;
             pip)    python -m pip install -r requirements.txt ;;
+            pyproject)
+                    python -c "import tomllib; d=tomllib.load(open('pyproject.toml','rb')).get('project',{}); print('\n'.join(d.get('dependencies',[])))" > "$RUNNER_TEMP/deps.txt"
+                    if [ -s "$RUNNER_TEMP/deps.txt" ]; then python -m pip install -r "$RUNNER_TEMP/deps.txt"; else echo "no [project].dependencies"; fi ;;
             none)   echo "no lockfile or manifest at ${{ inputs.working-directory }}; nothing to install" ;;
           esac
 

@@ -1,4 +1,4 @@
-# Copy to .github/workflows/repo-health.yml in a tracked repo (ci runner).
+# Installed by repo-manage/onboard.py as .github/workflows/repo-health.yml (ci runner).
 # The filename matters: the collector looks for this exact workflow.
 name: repo-health
 
@@ -10,6 +10,13 @@ on:
 
 jobs:
   smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:           # one entry per component folder that has its own lockfile
+          - dir: "."
+            smoke: ""      # e.g. "uv run python -c 'import myapp'" or "npm run start:check"
     uses: HacksterT/repo-health/.github/workflows/smoke.yml@main
     with:
-      smoke: ""            # e.g. "uv run python -c 'import myapp'" or "npm run start:check"
+      working-directory: ${{ matrix.dir }}
+      smoke: ${{ matrix.smoke }}
